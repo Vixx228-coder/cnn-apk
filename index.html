@@ -1,28 +1,288 @@
-name: Build APK
-on: [push]
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Автономная CNN в APK</title>
+    <style>
+        :root {
+            --bg-body: #f6f8fa;
+            --text-main: #24292f;
+            --text-muted: #57606a;
+            --bg-container: #ffffff;
+            --bg-header: #f6f8fa;
+            --border-color: #d0d7de;
+            --btn-bg: #ffffff;
+            --accent: #0969da;
+            --success: #2da44e;
+        }
+        body.dark-theme {
+            --bg-body: #181a1f;
+            --text-main: #abb2bf;
+            --text-muted: #828997;
+            --bg-container: #282c34;
+            --bg-header: #21252b;
+            --border-color: #353b45;
+            --btn-bg: #3b4048;
+            --accent: #58a6ff;
+            --success: #3fb950;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: var(--bg-container);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+            background-color: var(--bg-header);
+        }
+        .badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 12px;
+            background-color: rgba(46, 160, 67, 0.15);
+            color: var(--success);
+        }
+        .section {
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        h1 { margin: 0 0 8px 0; font-size: 18px; }
+        h2 { margin: 0 0 10px 0; font-size: 15px; }
+        p { margin: 0 0 12px 0; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .btn {
+            background-color: var(--btn-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            flex: 1 1 auto;
+            text-align: center;
+        }
+        .btn:disabled { opacity: 0.5; }
+        .btn-primary {
+            background-color: var(--success);
+            color: #ffffff;
+            border-color: var(--success);
+        }
+        .status-box {
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 6px;
+            background-color: var(--bg-header);
+            border: 1px solid var(--border-color);
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .canvas-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        canvas#drawCanvas {
+            background-color: #000000;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            touch-action: none;
+        }
+        canvas#chartCanvas {
+            width: 100%;
+            height: 130px;
+            background-color: var(--bg-header);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+        .prediction-bars { width: 100%; margin-top: 14px; }
+        .bar-row { margin-bottom: 8px; }
+        .bar-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+        .bar-track {
+            width: 100%;
+            height: 8px;
+            background-color: var(--border-color);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            height: 100%;
+            background-color: var(--accent);
+            width: 0%;
+            transition: width 0.15s;
+        }
+    </style>
+</head>
+<body>
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - name: Init Capacitor & Build APK
-        run: |
-          mkdir www && cp index.html www/
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "CNN Neuro" "com.example.cnn" --web-dir www
-          npx cap add android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+<div class="container">
+    <div class="top-bar">
+        <span class="badge">100% Offline • Native JS CNN</span>
+        <button class="btn" style="flex: 0 0 auto; padding: 6px 10px;" onclick="toggleTheme()">🌓 Тема</button>
+    </div>
+
+    <div class="section">
+        <h1>Автономная свёрточная сеть (CNN)</h1>
+        <p>Работает полностью без интернета и внешних библиотек. Нажмите <strong>«Обучить»</strong> для тренировки на 450 фигурах.</p>
+        <div class="controls">
+            <button id="trainBtn" class="btn btn-primary" onclick="startTraining()">🚀 Обучить нейросеть</button>
+            <button id="saveBtn" class="btn" onclick="saveWeights()" disabled>💾 Сохранить</button>
+            <button id="loadBtn" class="btn" onclick="loadWeights()">📂 Загрузить</button>
+        </div>
+        <div id="status" class="status-box">Статус: Движок готов. Нажмите «Обучить нейросеть».</div>
+    </div>
+
+    <div class="section">
+        <h2>График роста точности</h2>
+        <canvas id="chartCanvas" width="400" height="130"></canvas>
+    </div>
+
+    <div class="section canvas-box">
+        <h2>Нарисуйте: Круг, Квадрат или Треугольник</h2>
+        <canvas id="drawCanvas" width="180" height="180"></canvas>
+        <button class="btn" style="margin-top: 10px; width: 180px;" onclick="clearCanvas()">Очистить холст</button>
+
+        <div class="prediction-bars">
+            <div class="bar-row">
+                <div class="bar-label"><span>⭕ Круг</span><span id="prob-0">0%</span></div>
+                <div class="bar-track"><div id="bar-0" class="bar-fill"></div></div>
+            </div>
+            <div class="bar-row">
+                <div class="bar-label"><span>⬜ Квадрат</span><span id="prob-1">0%</span></div>
+                <div class="bar-track"><div id="bar-1" class="bar-fill"></div></div>
+            </div>
+            <div class="bar-row">
+                <div class="bar-label"><span>🔺 Треугольник</span><span id="prob-2">0%</span></div>
+                <div class="bar-track"><div id="bar-2" class="bar-fill"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SIZE = 24;
+    let isTrained = false;
+    let accHistory = [];
+
+    const KERNELS = [
+        [[-1, -1, -1], [2, 2, 2], [-1, -1, -1]],
+        [[-1, 2, -1], [-1, 2, -1], [-1, 2, -1]],
+        [[2, -1, -1], [-1, 2, -1], [-1, -1, 2]],
+        [[-1, -1, 2], [-1, 2, -1], [2, -1, -1]]
+    ];
+
+    const FEATURE_LEN = 4 * 11 * 11;
+    const HIDDEN_LEN = 32;
+    const OUT_LEN = 3;
+
+    let W1 = new Float32Array(FEATURE_LEN * HIDDEN_LEN);
+    let B1 = new Float32Array(HIDDEN_LEN);
+    let W2 = new Float32Array(HIDDEN_LEN * OUT_LEN);
+    let B2 = new Float32Array(OUT_LEN);
+
+    function initWeights() {
+        for (let i = 0; i < W1.length; i++) W1[i] = (Math.random() - 0.5) * 0.15;
+        for (let i = 0; i < B1.length; i++) B1[i] = 0;
+        for (let i = 0; i < W2.length; i++) W2[i] = (Math.random() - 0.5) * 0.2;
+        for (let i = 0; i < B2.length; i++) B2[i] = 0;
+    }
+
+    function extractFeatures(img24) {
+        const features = new Float32Array(FEATURE_LEN);
+        let fIdx = 0;
+
+        for (let k = 0; k < 4; k++) {
+            const kern = KERNELS[k];
+            const convMap = new Float32Array(22 * 22);
+
+            for (let y = 0; y < 22; y++) {
+                for (let x = 0; x < 22; x++) {
+                    let sum = 0;
+                    for (let ky = 0; ky < 3; ky++) {
+                        for (let kx = 0; kx < 3; kx++) {
+                            sum += img24[(y + ky) * SIZE + (x + kx)] * kern[ky][kx];
+                        }
+                    }
+                    convMap[y * 22 + x] = sum > 0 ? sum : 0;
+                }
+            }
+
+            for (let y = 0; y < 22; y += 2) {
+                for (let x = 0; x < 22; x += 2) {
+                    const m1 = Math.max(convMap[y * 22 + x], convMap[y * 22 + x + 1]);
+                    const m2 = Math.max(convMap[(y + 1) * 22 + x], convMap[(y + 1) * 22 + x + 1]);
+                    features[fIdx++] = Math.max(m1, m2);
+                }
+            }
+        }
+        return features;
+    }
+
+    function forward(features) {
+        const hidden = new Float32Array(HIDDEN_LEN);
+        for (let h = 0; h < HIDDEN_LEN; h++) {
+            let sum = B1[h];
+            for (let i = 0; i < FEATURE_LEN; i++) {
+                sum += features[i] * W1[i * HIDDEN_LEN + h];
+            }
+            hidden[h] = sum > 0 ? sum : 0;
+        }
+
+        const logits = new Float32Array(OUT_LEN);
+        let maxLogit = -Infinity;
+        for (let o = 0; o < OUT_LEN; o++) {
+            let sum = B2[o];
+            for (let h = 0; h < HIDDEN_LEN; h++) {
+                sum += hidden[h] * W2[h * OUT_LEN + o];
+            }
+            logits[o] = sum;
+            if (sum > maxLogit) maxLogit = sum;
+        }
+
+        const probs = new Float32Array(OUT_LEN);
+        let expSum = 0;
+        for (let o = 0; o < OUT_LEN; o++) {
+            probs[o] = Math.exp(logits[o] - maxLogit);
+            expSum += probs[o];
+        }
+        for (let o = 0; o < OUT_LEN; o++) probs[o] /= expSum;
+
+        return { hidden, probs };
+    }
+
+    function trainStep(features, label, lr) {
+        const { hidden, probs } = forward(features);
+        const dLogits = new Float32Array(OUT_LEN);
+        for (let o = 0; o < OUT_LEN; o++) {
+            dLogits[o] = probs[o] - (o === label ? 1 : 0);
+        }
+
+        const dHidden = new Float32Array(HIDDEN_LEN);
+        for (let h = 0; h < HIDDEN_LEN; h++) {
+            for (let o = 0; o < OUT_LEN; o++) {
